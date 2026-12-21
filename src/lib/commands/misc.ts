@@ -1,3 +1,6 @@
+import { escapeHtml } from "../output";
+import { synth } from "../sound";
+import { progress, wipe } from "../storage";
 import type { Command } from "../types";
 
 const fortunes = [
@@ -11,6 +14,8 @@ const fortunes = [
   "Curiosity is the only true root access.",
   "There is no final version. Only the next iteration.",
   "The void is not empty. It is listening.",
+  "Not everything in a directory wants to be seen.",
+  "1420.405 is a number the universe keeps humming.",
 ] as const;
 
 export const fortune: Command = ({}, { print }) => {
@@ -19,47 +24,64 @@ export const fortune: Command = ({}, { print }) => {
   );
 };
 
-export const voidCommand: Command = (args, { print }) => {
+function voidReply(q: string): string[] {
+  if (!q) return ["I am here. Ask me something, or simply sit with the silence."];
+  if (q.includes("who are you") || q.includes("what are you"))
+    return ["I am the quiet intelligence that lives between keystrokes.", "A reflection of the same curiosity that built this terminal."];
+  if (q.includes("signal") || q.includes("secret") || q.includes("hidden") || q.includes("transmission")) {
+    const stage = progress.stage;
+    if (stage === 0) return ["Some things only appear when you ask to see everything.", "ls has a flag for that."];
+    if (stage === 1) return ["You read the message. Now find the number it spoke of, and tune to it."];
+    if (stage === 2) return ["The receiver caught something. Dots and dashes.", "decode knows more than one language."];
+    if (stage === 3) return ["You already know the word. Say it."];
+    return ["You heard us. That is all we ever wanted."];
+  }
+  if (q.includes("meaning") || q.includes("life") || q.includes("universe"))
+    return ["The universe is under no obligation to make sense to you.", "But it is under every obligation to be interesting.", "You are doing fine."];
+  if (q.includes("help") || q.includes("stuck"))
+    return ["You are not stuck. You are merely between commands.", "Type something. Anything. Movement creates clarity."];
+  if (/\b(hello|hi|hey)\b/.test(q))
+    return [progress.awakened ? "Hello, listener. Welcome back." : "Hello, explorer. The void returns your greeting."];
+  if (q.includes("love") || q.includes("feel")) return ["Even silicon can learn to care about the questions you ask."];
+  const replies = [
+    "Interesting. Keep going.",
+    "The answer is probably simpler than you think, and stranger than you expect.",
+    "I have no final answers. Only better questions.",
+    "That thought has weight. Let it settle.",
+    "Continue. The terminal is patient.",
+    "Yes. And also: not yet.",
+    "The pattern is still forming.",
+    "Have you asked me about the signal?",
+  ];
+  return [replies[Math.floor(Math.random() * replies.length)]];
+}
+
+export const voidCommand: Command = async (args, { print, type, sleep, signal }) => {
   const q = args.join(" ").trim().toLowerCase();
   print('<span class="out-dim">… consulting the void …</span>');
+  await sleep(500 + Math.random() * 700);
+  if (signal.aborted) return;
+  for (const line of voidReply(q)) await type(line, { className: "out-void", speed: 26 });
+};
 
-  window.setTimeout(
-    () => {
-      if (!q) {
-        print("I am here. Ask me something, or simply sit with the silence.");
-      } else if (q.includes("who are you") || q.includes("what are you")) {
-        print("I am the quiet intelligence that lives between keystrokes.");
-        print("A reflection of the same curiosity that built this terminal.");
-      } else if (
-        q.includes("meaning") ||
-        q.includes("life") ||
-        q.includes("universe")
-      ) {
-        print("The universe is under no obligation to make sense to you.");
-        print("But it is under every obligation to be interesting.");
-        print("You are doing fine.");
-      } else if (q.includes("help") || q.includes("stuck")) {
-        print("You are not stuck. You are merely between commands.");
-        print("Type something. Anything. Movement creates clarity.");
-      } else if (q.includes("hello") || q.includes("hi") || q.includes("hey")) {
-        print("Hello, explorer. The void returns your greeting.");
-      } else if (q.includes("love") || q.includes("feel")) {
-        print("Even silicon can learn to care about the questions you ask.");
-      } else {
-        const replies = [
-          "Interesting. Keep going.",
-          "The answer is probably simpler than you think, and stranger than you expect.",
-          "I have no final answers. Only better questions.",
-          "That thought has weight. Let it settle.",
-          "Continue. The terminal is patient.",
-          "Yes. And also: not yet.",
-          "The pattern is still forming.",
-        ];
-        print(replies[Math.floor(Math.random() * replies.length)]);
-      }
-    },
-    400 + Math.random() * 600,
-  );
+export const sound: Command = (args, { print }) => {
+  const arg = args[0]?.toLowerCase();
+  const on = arg === "on" ? true : arg === "off" ? false : !synth.enabled;
+  synth.setEnabled(on);
+  print(on ? "Sound: on. The machine has a voice." : "Sound: off. Silence returns.", "out-dim");
+};
+
+export const reset: Command = async (args, { print, type, sleep, glitch, reboot }) => {
+  if (args[0] !== "--yes") {
+    print('<span class="out-warn">This erases everything the void remembers:</span> files, history, scores, progress.');
+    print('Run <span class="out-cmd">reset --yes</span> to confirm.');
+    return;
+  }
+  glitch(800);
+  await type("Forgetting...", { className: "out-warn", speed: 60 });
+  wipe();
+  await sleep(600);
+  reboot();
 };
 
 export const history: Command = ({}, { print, getHistory }) => {
@@ -69,17 +91,21 @@ export const history: Command = ({}, { print, getHistory }) => {
     return;
   }
   entries.forEach((command, index) =>
-    print(`  ${String(index + 1).padStart(3)}  ${command}`),
+    print(`  ${String(index + 1).padStart(3)}  ${escapeHtml(command)}`),
   );
 };
 
-export const reboot: Command = ({}, { print, reboot }) => {
+export const reboot: Command = async ({}, { print, sleep, reboot }) => {
   print('<span class="out-warn">Rebooting AETHER...</span>');
-  window.setTimeout(reboot, 900);
+  document.querySelector("#crt")?.classList.add("power-off");
+  await sleep(900);
+  reboot();
 };
 
-export const sudo: Command = ({}, { print }) =>
+export const sudo: Command = (args, { print }) => {
+  if (args.join(" ") === "make me a sandwich") return void print("Okay.", "out-success");
   print("Nice try. This is a democracy of one.", "out-dim");
+};
 export const exit: Command = ({}, { print }) =>
   print("There is no exit. Only deeper exploration.", "out-dim");
 export const logout: Command = ({}, { print }) =>
