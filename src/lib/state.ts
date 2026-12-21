@@ -1,13 +1,18 @@
+import { load, save } from "./storage";
+
+const MAX_HISTORY = 200;
+
 export class TerminalState {
-  private history: string[] = [];
+  private history: string[] = load<string[]>("history", []);
   private currentDir = "~";
-  private matrixActive = false;
 
   getHistory(): readonly string[] {
     return this.history;
   }
   addHistory(command: string): void {
-    this.history.push(command);
+    if (this.history.at(-1) !== command) this.history.push(command);
+    if (this.history.length > MAX_HISTORY) this.history.splice(0, this.history.length - MAX_HISTORY);
+    save("history", this.history);
   }
 
   getCurrentDir(): string {
@@ -15,12 +20,5 @@ export class TerminalState {
   }
   setCurrentDir(dir: string): void {
     this.currentDir = dir;
-  }
-
-  isMatrixActive(): boolean {
-    return this.matrixActive;
-  }
-  setMatrixActive(active: boolean): void {
-    this.matrixActive = active;
   }
 }
